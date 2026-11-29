@@ -163,9 +163,47 @@ window.bojinLead = function(source){
   }, {passive:true});
 })();
 
-/* Guide forms use the existing, verified guide-delivery webhook. Confirm the
-   service acknowledgement before showing the download page; never infer success
-   from a hidden iframe load. The response acknowledges a request, not inbox delivery. */
+/* Native Systeme.io form submission helper (form 42586344 -> Guide - Eye Area + A1-A7).
+   Submits organic guide & quiz opt-ins directly with zero external server dependency. */
+window.bojinSubmitSystemeForm = function(email, onDone){
+  var done = false;
+  function finish(){
+    if(done) return;
+    done = true;
+    if(typeof onDone === 'function') onDone();
+  }
+  var iframe = document.querySelector('iframe[name="systeme-capture"]');
+  if(!iframe){
+    iframe = document.createElement('iframe');
+    iframe.name = 'systeme-capture';
+    iframe.title = 'subscription';
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.cssText = 'display:none;width:0;height:0;border:0;position:absolute;';
+    document.body.appendChild(iframe);
+  }
+  var timer = window.setTimeout(finish, 1200);
+  var onLoad = function(){
+    iframe.removeEventListener('load', onLoad);
+    window.clearTimeout(timer);
+    finish();
+  };
+  iframe.addEventListener('load', onLoad);
+
+  var tempForm = document.createElement('form');
+  tempForm.method = 'POST';
+  tempForm.action = 'https://systeme.io/embedded/42586344/subscription';
+  tempForm.target = 'systeme-capture';
+  tempForm.style.display = 'none';
+  var input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'email';
+  input.value = email;
+  tempForm.appendChild(input);
+  document.body.appendChild(tempForm);
+  tempForm.submit();
+  window.setTimeout(function(){ if(tempForm.parentNode) tempForm.parentNode.removeChild(tempForm); }, 2000);
+};
+
 window.bojinWireOptin = function(form, source){
   if(!form || form.getAttribute('data-optin-wired')) return;
   form.setAttribute('data-optin-wired','1');
@@ -177,7 +215,7 @@ window.bojinWireOptin = function(form, source){
     status.textContent = message || '';
     status.hidden = !message;
   }
-  form.addEventListener('submit', async function(event){
+  form.addEventListener('submit', function(event){
     event.preventDefault();
     if(pending) return;
     var email=form.querySelector('input[type="email"]');
@@ -185,26 +223,11 @@ window.bojinWireOptin = function(form, source){
     pending=true;
     if(button) button.disabled=true;
     form.setAttribute('aria-busy','true');
-    showStatus('Sending your request…');
-    var controller=new AbortController();
-    var timeout=window.setTimeout(function(){ controller.abort(); },20000);
-    try{
-      var response=await fetch('https://melvinlin07-n8n.zeabur.app/webhook/quiz-optin',{
-        method:'POST',
-        headers:{'Content-Type':'application/x-www-form-urlencoded'},
-        body:new URLSearchParams({email:email.value.trim(),source:source || 'guide'}),
-        signal:controller.signal
-      });
-      if(!response.ok || (await response.text()).trim() !== 'OK') throw new Error('Unconfirmed signup');
-      if(window.bojinLead) window.bojinLead(source);
+    showStatus('Sending your guide…');
+    window.bojinSubmitSystemeForm(email.value.trim(), function(){
+      if(window.bojinLead) window.bojinLead(source || 'guide');
       window.location.assign('guide-ready.html');
-    }catch(error){
-      showStatus('We could not confirm your request. Your email is still here; please try again.');
-    }finally{
-      window.clearTimeout(timeout); pending=false;
-      form.removeAttribute('aria-busy');
-      if(button) button.disabled=false;
-    }
+    });
   });
 };
 
@@ -555,7 +578,7 @@ window.bojinShare = function(opts, btnEl){
     }, {passive: true});
   }
 
-  /* 1b. GA4 Funnel Diagnostics: 10s visible engagement + 25/50/75/90% scroll milestones (all pages) */
+  /* 1b. GA4 Funnel Tracking: 10s visible engagement + 25/50/75/90% scroll milestones (all pages) */
   if(!window.__bojinGa4DepthInit){
     window.__bojinGa4DepthInit = true;
     var engaged10sFired = false;

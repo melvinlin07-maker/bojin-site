@@ -506,7 +506,7 @@
           if(!v || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){ setStatus(''); }
         });
       }
-      qf.addEventListener('submit', async function(e){
+      qf.addEventListener('submit', function(e){
       e.preventDefault();
       if(pending) return;
       var hp=qf.querySelector('input[name="company"]'); if(hp && hp.value) return;
@@ -523,27 +523,24 @@
       if(restart) restart.disabled=true;
       qf.setAttribute('aria-busy','true');
       message('Sending your request…');
-      var controller=new AbortController();
-      var timeout=window.setTimeout(function(){ controller.abort(); },20000);
-      try{
-        var response=await fetch('https://melvinlin07-n8n.zeabur.app/webhook/quiz-optin',{
-          method:'POST',
-          headers:{'Content-Type':'application/x-www-form-urlencoded'},
-          body:new URLSearchParams({email:em.value.trim(),source:'quiz'}),
-          signal:controller.signal
-        });
-        if(!response.ok || (await response.text()).trim() !== 'OK') throw new Error('Unconfirmed signup');
+      var finishQuiz=function(){
         if(window.bojinLead) bojinLead('quiz');
         qf.hidden=true;
         var ok=document.getElementById('quizOk'); if(ok) ok.hidden=false;
         message('');
-      }catch(error){
-        message('We could not confirm your request. Your email is still here; please try again.');
-      }finally{
-        window.clearTimeout(timeout); pending=false;
+        pending=false;
         qf.removeAttribute('aria-busy');
         if(btn){ btn.disabled=false; btn.textContent='Send my guide'; }
         if(restart) restart.disabled=false;
+      };
+      if(typeof window.bojinSubmitSystemeForm === 'function'){
+        window.bojinSubmitSystemeForm(em.value.trim(), finishQuiz);
+      } else {
+        var ifr=document.createElement('iframe'); ifr.name='systeme-capture'; ifr.style.display='none'; document.body.appendChild(ifr);
+        var tf=document.createElement('form'); tf.method='POST'; tf.action='https://systeme.io/embedded/42586344/subscription'; tf.target='systeme-capture'; tf.style.display='none';
+        var inp=document.createElement('input'); inp.type='hidden'; inp.name='email'; inp.value=em.value.trim(); tf.appendChild(inp);
+        document.body.appendChild(tf); tf.submit();
+        window.setTimeout(finishQuiz, 1000);
       }
     }); }
     var cpBtn=document.getElementById('copyQuizSummaryBtn');
