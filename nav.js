@@ -27,8 +27,9 @@
   var noTrack = false;
   try {
     var qs = new URLSearchParams(location.search);
-    if(qs.get('notrack') === '1') localStorage.setItem('bojin-notrack', '1');
-    else if(qs.get('notrack') === '0') localStorage.removeItem('bojin-notrack');
+    var trackSwitch = qs.get('no_track') || qs.get('notrack');
+    if(trackSwitch === '1') localStorage.setItem('bojin-notrack', '1');
+    else if(trackSwitch === '0') localStorage.removeItem('bojin-notrack');
     noTrack = localStorage.getItem('bojin-notrack') === '1';
 
     /* Cross-page attribution sticker: preserve first entry page + ?source/?src and ?pain/?from/?type across navigation */
@@ -77,6 +78,13 @@
     'https://connect.facebook.net/en_US/fbevents.js');
     fbq('init', '751313064707787');
     fbq('track', 'PageView');
+
+    /* Microsoft Clarity */
+    (function(c,l,a,r,i,t,y){
+      c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+      t=l.createElement(r);t.async=1;t.src='https://www.clarity.ms/tag/'+i;
+      y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, 'clarity', 'script', 'zl42m5mb1l');
 
     /* Google Analytics 4 */
     var s = document.createElement('script');
