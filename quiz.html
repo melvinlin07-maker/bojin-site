@@ -461,7 +461,7 @@
         '</div>'+
         '<div class="quiz-video-actions">'+
           '<a class="btn btn--lg" href="https://go.bojinfacetension.com/facial-tension-check">Watch Free 1:18 Video &rarr;</a>'+
-          '<a class="btn btn--ghost" href="https://go.bojinfacetension.com/bojin-eye-method">Full Course ($79) &rarr;</a>'+
+          '<a class="btn btn--ghost" id="quizCourseCheckout" href="https://go.bojinfacetension.com/bojin-eye-method">Full Course ($79) &rarr;</a>'+
         '</div>'+
       '</div>'+
       '<div class="band-jade" style="margin-top:1.6rem;border-radius:16px;padding:2rem 1.5rem;text-align:center">'+
@@ -489,6 +489,27 @@
     elStage.hidden=true; elIntro.hidden=true; elResult.hidden=false;
     wireQuizRoute();
     window.scrollTo({top:0,behavior:'smooth'});
+    try {
+      if (typeof gtag === 'function') {
+        gtag('event', 'quiz_complete', { top_zone: top, page_path: location.pathname });
+      }
+    } catch (e) {}
+    var courseBtn = document.getElementById('quizCourseCheckout');
+    if (courseBtn) {
+      courseBtn.addEventListener('click', function(){
+        try {
+          if (typeof gtag === 'function') {
+            gtag('event', 'begin_checkout', {
+              currency: 'USD',
+              value: 79,
+              item_name: 'Bojin Eye Method Full Course',
+              source: 'quiz_result',
+              top_zone: top
+            });
+          }
+        } catch (e) {}
+      });
+    }
 
     var qf=document.getElementById('quizForm');
     var pending=false;
