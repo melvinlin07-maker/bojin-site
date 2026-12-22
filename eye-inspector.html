@@ -957,12 +957,13 @@
       const bridgeEdge = patchEdgeDensity([168, 6]);
       const lowRimL = midPt(374, 348, 0.72), lowRimR = midPt(145, 119, 0.72);
       const lowerRimEdge = (edgeAtPoint(lowRimR.x, lowRimR.y) + edgeAtPoint(lowRimL.x, lowRimL.y)) * 0.5;
-      const rightCheekLum = avgPatchLum([116, 123, 50]);
-      const leftCheekLum = avgPatchLum([345, 352, 280]);
+      // Front-of-cheek points only: the outer edge of any face falls into shade and caused false warnings
+      const rightCheekLum = avgPatchLum([50, 101, 205]);
+      const leftCheekLum = avgPatchLum([280, 330, 425]);
       const sideAsym = Math.abs(leftCheekLum - rightCheekLum) / Math.max(40, (leftCheekLum + rightCheekLum) * 0.5);
       const bridgeDark = (cheekLum - avgPatchLum([168, 6])) > 32;
       const glassesDetected = ((bridgeEdge > 28 && bridgeEdge / cheekEdge > 4.8 && (bridgeDark || (lowerRimEdge > 24 && lowerRimEdge / cheekEdge > 3.8))));
-      const lightingWarn = (sideAsym > 0.62 || cheekLum < 38);
+      const lightingWarn = (sideAsym > 0.45 || cheekLum < 38);
       const glassesOrLightWarn = glassesDetected || lightingWarn;
 
       return {
@@ -1460,9 +1461,13 @@
         glasses_or_light_warn: eyeMetrics.glassesOrLightWarn ? "1" : "0"
       });
 
-      const warnText = curLang === "es"
-        ? "👓 Se detectaron lentes o sombra lateral fuerte: los resultados son estimados; vuelve a escanear sin lentes para mayor precisión."
-        : "👓 Glasses or strong side-shadow detected — results are an estimate; re-scan bare-faced for best accuracy.";
+      const warnText = eyeMetrics.glassesDetected
+        ? (curLang === "es"
+          ? "👓 Parece que llevas lentes: los resultados son estimados; quítatelos y vuelve a escanear."
+          : "👓 Glasses detected — results are an estimate; take them off and scan again.")
+        : (curLang === "es"
+          ? "💡 La luz es desigual en tu rostro: los resultados son estimados; mira de frente a una luz suave y vuelve a escanear."
+          : "💡 Uneven light on your face — results are an estimate; face a soft light and scan again.");
 
       const bot = document.createElement("div");
       bot.className = "bot-row";
