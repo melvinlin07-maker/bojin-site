@@ -444,6 +444,8 @@
     .rec-card p { font-size: .78rem; color: var(--ink-soft); margin: 0; }
     .rec-cta { width: 100%; padding: .58rem .85rem; border-radius: 999px; border: 0; background: var(--gold); color: #150E13; font-family: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; display: block; }
     .rec-cta-dark { background: rgba(255,255,255,.09); color: var(--ink); border: 1px solid var(--border-strong); }
+    .privacy-note { font-size: .74rem; line-height: 1.5; color: var(--ink-soft); margin: 0 auto 1rem; }
+    .privacy-note a { color: var(--gold); }
     .email-form { display: flex; gap: .4rem; margin-top: .45rem; }
     .email-form input { flex: 1; min-width: 0; background: rgba(255,255,255,.07); border: 1px solid var(--border-strong); border-radius: 999px; padding: .5rem .8rem; color: #fff; font-family: inherit; font-size: .8rem; }
 
@@ -671,7 +673,7 @@
       </div>
     </header>
 
-    <main class="chat-feed" id="chatFeed">
+    <main class="chat-feed" id="chatFeed" data-clarity-mask="true">
       <section class="welcome-box" id="welcomeBox">
         <div class="hero-eyebrow-row">
           <p class="welcome-eyebrow">The Bojin Method · 3-Zone Eye Inspector</p>
@@ -681,7 +683,8 @@
         <blockquote class="moat-quote">
           “A camera can map your bone edge—but only your fingertips can feel where the tension is hiding.”
         </blockquote>
-        <div class="privacy-line">🔒 Stays on your device · 468-point face map · Photo never uploaded</div>
+        <div class="privacy-line" style="margin-bottom:.45rem;">🔒 Your photo stays on your device and is never uploaded</div>
+        <p class="privacy-note"><span id="privacyNoteText">Your browser will ask before using your camera.</span> <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms</a></p>
         <div class="quality-bar quality-warn" id="preGlassesTip" style="max-width:520px;margin:0 auto .95rem;justify-content:center;text-align:center;">
           <span>👓 Remove glasses &amp; face even light for an accurate read</span>
         </div>
@@ -719,7 +722,7 @@
   <iframe name="systeme-capture" title="subscription" style="display:none;width:0;height:0;border:0" aria-hidden="true"></iframe>
 
   <!-- ==================== FULLSCREEN DETAIL INSPECTOR LIGHTBOX ==================== -->
-  <div class="inspector-bg" id="inspectorModal" role="dialog" aria-modal="true">
+  <div class="inspector-bg" id="inspectorModal" data-clarity-mask="true" role="dialog" aria-modal="true">
     <div class="inspector-shell">
       <div class="insp-topbar">
         <button type="button" class="insp-back" id="closeInspBtn">← Back</button>
@@ -767,7 +770,7 @@
   </div>
 
   <!-- Camera Modal -->
-  <div class="modal-bg" id="camModal">
+  <div class="modal-bg" id="camModal" data-clarity-mask="true">
     <div class="modal-box">
       <div class="modal-head">
         <strong>Take a Relaxed Front-Facing Selfie</strong>
@@ -802,8 +805,6 @@
   </div>
 
   <script type="module">
-    import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-
     const chatFeed = document.getElementById("chatFeed");
     const welcomeBox = document.getElementById("welcomeBox");
     const photoInput = document.getElementById("photoInput");
@@ -819,7 +820,7 @@
     const inspMaskTrack = document.getElementById("inspMaskTrack");
     const zoomSlider = document.getElementById("zoomSlider");
 
-    let faceLandmarker = null;
+    let trackerPromise = null;
     let camStream = null;
     const isVipMode = new URLSearchParams(window.location.search).get("vip") === "unlocked";
     let isUnlocked = isVipMode;
@@ -838,12 +839,17 @@
     let inspZoom = 1.45;
     let inspRouteStep = 1; // 1 (Diagram 4) or 3 (Diagram 6)
 
-    async function loadTracker() {
-      if (faceLandmarker) return faceLandmarker;
+    // Loaded only after the visitor picks a photo option, so a blocked CDN can't break the page's buttons.
+    function loadTracker() {
+      if (!trackerPromise) trackerPromise = createTracker().catch((e) => { trackerPromise = null; throw e; });
+      return trackerPromise;
+    }
+    async function createTracker() {
+      const { FaceLandmarker, FilesetResolver } = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
       const vision = await FilesetResolver.forVisionTasks(
         "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
       );
-      faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+      return FaceLandmarker.createFromOptions(vision, {
         baseOptions: {
           modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
           delegate: "GPU"
@@ -851,7 +857,6 @@
         runningMode: "IMAGE",
         numFaces: 1
       });
-      return faceLandmarker;
     }
 
     // --- REAL ON-DEVICE PIXEL CONTRAST ENGINE FOR 3 FOCUSED EYE ZONES ($0 FREE!) ---
@@ -1426,8 +1431,9 @@
       loadingEl.innerHTML = `<div class="bot-dot-head"><span class="bot-dot"></span><span>Reading your 3 eye zones and mapping 468 points, all on your device…</span></div>`;
       chatFeed.appendChild(loadingEl);
 
+      let trackerFailed = false;
       try {
-        const tracker = await loadTracker();
+        const tracker = await loadTracker().catch((e) => { trackerFailed = true; throw e; });
         const res = tracker.detect(imgEl);
         latestLandmarks = res.faceLandmarks?.[0] || null;
       } catch (e) { latestLandmarks = null; }
@@ -1436,7 +1442,9 @@
       if (!latestLandmarks) {
         const errRow = document.createElement("div");
         errRow.className = "bot-row";
-        errRow.innerHTML = `<div class="metric-card">We couldn’t find a clear, front-facing face. Face a soft light, keep your head level, and try again.</div>`;
+        errRow.innerHTML = trackerFailed
+          ? `<div class="metric-card">The photo tool didn’t load. Check your connection, refresh the page, and try again. Your photo hasn’t been uploaded.</div>`
+          : `<div class="metric-card">We couldn’t find a clear, front-facing face. Face a soft light, keep your head level, and try again.</div>`;
         chatFeed.appendChild(errRow);
         return;
       }
@@ -1552,6 +1560,7 @@
               <input type="email" name="email" required placeholder="you@example.com" aria-label="Email address">
               <button type="submit" class="hdr-btn" style="background:var(--gold);color:#150E13;border:0;">Unlock</button>
             </form>
+            <p class="privacy-note" style="margin:.55rem 0 0;">By unlocking, you agree to receive emails from The Bojin Method, including course updates. Unsubscribe anytime. <a href="privacy.html">Privacy Policy</a></p>
             `}
           </div>
 
@@ -1876,9 +1885,11 @@
       window.bojinTrack("eye_inspector_download_card", { vip: isVipMode ? "1" : "0" });
     }
 
-    const openUpload = () => photoInput.click();
+    const warmTracker = () => { loadTracker().catch(() => {}); };
+    const openUpload = () => { warmTracker(); photoInput.click(); };
     const loadDemo = () => { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => runPortraitAnalysis(img, "Try Sample Portrait"); img.src = "assets/eye-inspector-sample-us.jpg"; };
     async function openCamera() {
+      warmTracker();
       camModal.classList.add("open");
       try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false }); camVideo.srcObject = camStream; await camVideo.play(); }
       catch (e) { camModal.classList.remove("open"); alert("The camera isn’t available right now. Please use Upload Photo instead."); }
@@ -1912,7 +1923,6 @@
     document.getElementById("closeVidBtn").addEventListener("click", closeV);
     videoModal.addEventListener("click", (e) => { if (e.target === videoModal) closeV(); });
 
-    loadTracker().catch(() => {});
     function syncCourseLinks() {
       document.querySelectorAll(".js-course-link").forEach(el => {
         try {
@@ -1948,7 +1958,8 @@
         eyebrow: "The Bojin Method · 3-Zone Eye Inspector",
         h1: "Take a close look at your eye area—then find the bone line to stay on.",
         quote: "“A camera can map your bone edge—but only your fingertips can feel where the tension is hiding.”",
-        privacy: "🔒 Stays on your device · 468-point face map · Photo never uploaded",
+        privacy: "🔒 Your photo stays on your device and is never uploaded",
+        privacyNote: "Your browser will ask before using your camera.",
         glassesTip: "👓 Remove glasses & face even light for an accurate read",
         upTitle: "Upload a Photo",
         upSub: "See 3 eye zones and your bone-edge maps",
@@ -1969,7 +1980,8 @@
         eyebrow: "The Bojin Method · Autocuidado Manual Ocular",
         h1: "Observa de cerca tu contorno de ojos y ubica la línea ósea de la ceja.",
         quote: "“Una cámara puede mostrar la línea del hueso, pero solo tus dedos sienten dónde se guarda la tensión (observación táctil de 10 segundos).”",
-        privacy: "🔒 100% en tu dispositivo · Mapa facial de 468 puntos · Tu foto nunca se sube",
+        privacy: "🔒 Tu foto se queda en tu dispositivo y nunca se sube",
+        privacyNote: "Tu navegador te pedirá permiso antes de usar la cámara.",
         glassesTip: "👓 Quítate los lentes y busca luz frontal uniforme para una lectura precisa",
         upTitle: "Subir una Foto",
         upSub: "Ver 3 zonas oculares y el mapa sobre el hueso",
@@ -1996,6 +2008,7 @@
       setTxt(".welcome-box h1", t.h1);
       setTxt(".moat-quote", t.quote);
       setTxt(".privacy-line", t.privacy);
+      setTxt("#privacyNoteText", t.privacyNote);
       setTxt("#preGlassesTip", t.glassesTip);
       setTxt("#startUploadBtn strong", t.upTitle);
       setTxt("#startUploadBtn span:last-child", t.upSub);
